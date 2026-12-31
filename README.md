@@ -11,6 +11,10 @@ Jouer : https://dims5k.github.io/crobard/
 - Des lettres apparaissent à la moitié puis aux trois quarts du temps.
 - Réglages : 1 à 3 dessins par joueur, 60, 80 ou 120 secondes.
 
+## Français et néerlandais
+
+Chacun choisit sa langue sur son téléphone. Le dessinateur et les joueurs voient le mot dans leur langue, et une réponse dans l'une ou l'autre langue compte. Les expressions sans équivalent (`-` dans `mots-nl.js`) ne sortent que si personne ne joue en néerlandais.
+
 ## Mode salon (télé)
 
 Ouvrir la même adresse sur le navigateur de la télé, puis « Nouvelle partie » : chacun scanne le QR code. La télé montre le dessin, jamais le mot.
@@ -21,7 +25,7 @@ Settings → Pages → Deploy from a branch → `main`, dossier `/ (root)`. La b
 
 ## Fichiers
 
-- `mots.js` : les mots, par difficulté. Pour en ajouter : une virgule et le mot.
+- `mots.js` : les mots, par difficulté. Pour en ajouter : une virgule et le mot, puis sa traduction au même endroit dans `mots-nl.js`.
 - `moteur.js` : les règles, les points et la vérification des réponses
 - `app.js`, `style.css` : écrans, dessin et jeu en ligne
 - `tests/regles.js` : `node tests/regles.js` ; `tests/partie.js` : parties complètes à plusieurs navigateurs (demande Playwright)

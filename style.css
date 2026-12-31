@@ -79,3 +79,6 @@ body.tele .essais { flex: 1; min-height: 0; overflow: hidden; font-size: 2.9vh; 
 /* clavier ouvert : toute la place au dessin */
 body.jeu.serre .haut { position: absolute; right: 12px; top: 6px; z-index: 2; } body.jeu.serre .haut > span, body.jeu.serre .haut button { display: none; } body.jeu.serre .masque { padding-right: 44px; min-height: 26px; } body.jeu.serre:not(.manette) .essais { min-height: 22px; max-height: 22px; overflow: hidden; } body.jeu.serre main { gap: 5px; } body.jeu.serre #dev .btn, body.jeu.serre #rep { min-height: 46px; height: 46px; }
 @media (max-width: 350px) { .outil { font-size: 14px; padding: 0 7px; } .tailles { gap: 4px; } }
+/* langue */
+.langues { display: flex; gap: 6px; justify-content: center; } .langues button { min-height: 44px; padding: 0 16px; border-radius: 10px; font-weight: 600; background: var(--tapis2); color: var(--carte); } .langues button[aria-pressed=true] { background: var(--jaune); color: var(--encre); } dialog .langues { justify-content: flex-start; } dialog .langues button { background: var(--creux); color: var(--encre); } dialog .langues button[aria-pressed=true] { background: var(--jaune); }
+.masques { min-width: 0; display: grid; gap: 1vh; } .masque small { font-size: 2.4vh; font-weight: 600; align-self: center; min-width: 4vh; }

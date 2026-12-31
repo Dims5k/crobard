@@ -1,11 +1,15 @@
 /* Crobard : les règles. Fonctions pures, sans écran ni réseau. Les heures sont celles du serveur, en millisecondes. */
 const MIN = 2, MAX = 10, CHOIX_S = 20, MONTRE_S = 9, BONUS = { facile: 1, moyen: 1.25, difficile: 1.5 }, NIVEAUX = Object.keys(BONUS);
 const LISTE = {}; for (const n of NIVEAUX) LISTE[n] = [...new Set(MOTS[n].split(",").map(m => m.trim()).filter(Boolean))];
+/* TRAD : le mot français -> ses réponses en néerlandais (la première est affichée) */
+const TRAD = {}; for (const n of NIVEAUX) { const f = MOTS[n].split(","), t = MOTS_NL[n].split(","); f.forEach((m, i) => { m = m.trim(); const r = (t[i] || "-").trim(); if (m && r !== "-") TRAD[m] = r.split("/").map(x => x.trim()); }); }
+const LANGUES = ["fr", "nl"], dire = (mot, l) => (l === "nl" && TRAD[mot] ? TRAD[mot][0] : mot), langues = pl => LANGUES.filter(l => Object.values(pl).some(p => (p.l || "fr") === l));
 const net = s => String(s).toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim()
-  .replace(/^(le|la|les|l|un|une|des|du|de la|de l) (?=.)/, "").split(" ").map(m => (m.length > 3 ? m.replace(/[sx]$/, "") : m)).join("");
+  .replace(/^(le|la|les|l|un|une|des|du|de la|de l|de|het|een) (?=.)/, "").split(" ").map(m => (m.length > 3 ? m.replace(/[sx]$/, "") : m)).join("");
 function ecart(a, b) { let p = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { const l = [i]; for (let j = 1; j <= b.length; j++) l[j] = Math.min(p[j] + 1, l[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = l; } return p[b.length]; }
-/* 2 = trouvé, 1 = presque, 0 = non */
-function juger(mot, essai) { const a = net(mot), b = net(essai); if (!b) return 0; if (a === b || (a.length > 14 && ecart(a, b) <= 3)) return 2; return a.length > 3 && ecart(a, b) <= (a.length > 7 ? 2 : 1) || (a.length > 4 && b.includes(a)) ? 1 : 0; }
+/* 2 = trouvé, 1 = presque, 0 = non ; les deux langues comptent, quelle que soit celle du joueur */
+const juger = (mot, essai) => Math.max(...[mot].concat(TRAD[mot] || []).map(m => comparer(m, essai)));
+function comparer(mot, essai) { const a = net(mot), b = net(essai); if (!b) return 0; if (a === b || (a.length > 14 && ecart(a, b) <= 3)) return 2; return a.length > 3 && ecart(a, b) <= (a.length > 7 ? 2 : 1) || (a.length > 4 && b.includes(a)) ? 1 : 0; }
 /* le mot à trous : une lettre donnée à la moitié du temps, une autre aux trois quarts (deux si le mot est long) */
 function trous(mot, graine, part) {
   const l = [...mot], pos = l.map((c, i) => i).filter(i => /[\p{L}\d]/u.test(l[i])), k = pos.length < 4 ? 0 : pos.length < 9 ? 1 : 2, nb = part >= .75 ? 2 * k : part >= .5 ? k : 0, vus = new Set();
@@ -14,7 +18,7 @@ function trous(mot, graine, part) {
 }
 const cle = g => g.id + "-" + g.seq, dk = g => g.id + "-" + g.n;
 const parArrivee = pl => Object.keys(pl).sort((a, b) => (pl[a].t || 0) - (pl[b].t || 0) || (a < b ? -1 : 1));
-function piocher(used, r) { return NIVEAUX.map(n => { let l = LISTE[n].filter(m => !used.includes(m)); if (!l.length) l = LISTE[n]; return l[Math.floor(r() * l.length)]; }); }
+function piocher(used, r, nl) { return NIVEAUX.map(n => { const t = LISTE[n].filter(m => !nl || TRAD[m]); let l = t.filter(m => !used.includes(m)); if (!l.length) l = t; return l[Math.floor(r() * l.length)]; }); }
 function noms(g, pl) { for (const u in pl) { g.P[u] = { name: pl[u].name, av: pl[u].av || 0 }; if (!(u in g.scores)) g.scores[u] = 0; } }
 
 function commencer(pl, set, used, now, r = Math.random) {
@@ -24,7 +28,7 @@ function commencer(pl, set, used, now, r = Math.random) {
 function suivant(g, pl, now, r) {
   g.seq++; g.n++; noms(g, pl); g.file = g.file.filter(u => pl[u]);
   if (!g.file.length) { if (g.tour >= g.tours) return finir(g); g.tour++; g.file = parArrivee(pl); }
-  g.dess = g.file.shift(); g.mots = piocher(g.used, r); g.mot = null; g.niv = null; g.gains = {}; g.phase = "choix"; g.debut = now; g.fin = now + CHOIX_S * 1000; return g;
+  g.dess = g.file.shift(); g.mots = piocher(g.used, r, langues(pl).includes("nl")); g.mot = null; g.niv = null; g.gains = {}; g.phase = "choix"; g.debut = now; g.fin = now + CHOIX_S * 1000; return g;
 }
 function finir(g) { g.phase = "fin"; g.fin = 0; return g; }
 /* points : de 20 à 100 selon la vitesse, x1,25 ou x1,5 si le mot est plus dur ; le dessinateur gagne la moyenne de ceux qui devinent */
@@ -48,4 +52,4 @@ function avancer(g0, pl, choix, ok, now, r = Math.random) {
   return now >= g.fin ? suivant(g, pl, now, r) : null;
 }
 const classement = g => Object.keys(g.scores).sort((a, b) => g.scores[b] - g.scores[a]);
-if (typeof module !== "undefined") module.exports = { MIN, MAX, LISTE, NIVEAUX, net, juger, trous, commencer, avancer, classement, cle, dk };
+if (typeof module !== "undefined") module.exports = { MIN, MAX, LISTE, NIVEAUX, TRAD, dire, langues, net, juger, trous, commencer, avancer, classement, cle, dk };

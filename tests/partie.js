@@ -1,0 +1,50 @@
+/* Parties complètes avec plusieurs navigateurs et une fausse base Firebase locale. node tests/partie.js */
+const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
+const { chromium } = require(process.env.PW || "playwright"), ROOT = path.join(__dirname, ".."), OUT = process.env.SHOTS;
+let D = {}, nu = 0; const subs = [];
+const get = p => p.reduce((o, k) => o == null ? null : o[k], D) ?? null;
+const clean = v => { if (v && typeof v === "object") { if (v[".sv"]) return Date.now() + Math.random(); const o = {}; for (const k in v) { const c = clean(v[k]); if (c != null) o[k] = c; } return Object.keys(o).length ? o : null; } return v; };
+function put(p, v) { v = clean(v); const l = p.at(-1); let o = D; for (const k of p.slice(0, -1)) o = o[k] && typeof o[k] === "object" ? o[k] : (o[k] = {}); if (v == null) delete o[l]; else o[l] = v; return v; }
+const note = p => { for (const s of subs) if (s.p.every((k, i) => p[i] === k)) s.w("put", { path: "/" + p.slice(s.p.length).join("/"), data: get(p) }); };
+const srv = http.createServer((q, r) => { const u = new URL(q.url, "http://x"); let b = ""; q.on("data", d => b += d).on("end", () => {
+  if (u.pathname.includes("accounts:signUp")) { const id = "user" + (++nu); return r.end(JSON.stringify({ idToken: id, refreshToken: id, localId: id, expiresIn: "3600" })); }
+  if (u.pathname.startsWith("/db/")) { const p = u.pathname.slice(4).replace(/\.json$/, "").split("/").map(decodeURIComponent);
+    if ((q.headers.accept || "").includes("event-stream")) { r.writeHead(200, { "Content-Type": "text/event-stream" }); const s = { p, w: (e, d) => r.write(`event: ${e}\ndata: ${JSON.stringify(d)}\n\n`) }; s.w("put", { path: "/", data: get(p) }); subs.push(s); r.on("close", () => { const i = subs.indexOf(s); if (i >= 0) subs.splice(i, 1); }); return; }
+    if (q.method === "PUT") { put(p, JSON.parse(b)); note(p); } if (q.method === "DELETE") { put(p, null); note(p); }
+    if (q.method === "PATCH") { const j = JSON.parse(b); for (const k in j) put([...p, ...k.split('/')], j[k]); for (const s of subs) if (s.p.every((k, i) => p[i] === k)) s.w("patch", { path: "/" + p.slice(s.p.length).join("/"), data: Object.fromEntries(Object.keys(j).map(k => [k, get([...p, ...k.split('/')])])) }); }
+    return r.end(JSON.stringify(get(p))); }
+  const f = path.join(ROOT, u.pathname === "/" ? "index.html" : u.pathname); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); }
+  r.writeHead(200, { "Content-Type": { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png" }[path.extname(f)] || "text/plain" }); r.end(fs.readFileSync(f)); }); });
+(async () => {
+  await new Promise(k => srv.listen(8123, k)); const B = "http://localhost:8123", br = await chromium.launch(), errs = [], vu = {};
+  const shot = async (p, n) => { if (OUT && !vu[n]) { vu[n] = 1; await p.waitForTimeout(300); await p.screenshot({ path: `${OUT}/${n}.png` }); } };
+  const init = async (c, nom) => { await c.route(/fonts\./, x => x.abort()); await c.addInitScript(() => { try { localStorage["crobard.fbtest"] = JSON.stringify({ apiKey: "x", databaseURL: "http://localhost:8123/db", authURL: "http://localhost:8123", tokenURL: "http://localhost:8123" }); } catch (e) {} }); const p = await c.newPage(); p.on("pageerror", e => errs.push(nom + " " + e.message)); p.on("console", m => { if (m.type() === "error" && !/ERR_FAILED|404|vibrate/.test(m.text())) errs.push(nom + " " + m.text()); }); return p; };
+  const ouvrir = async (nom, url, vp) => { const p = await init(await br.newContext({ viewport: vp || { width: 375, height: 667 }, deviceScaleFactor: 2, hasTouch: true, reducedMotion: "reduce" }), nom); await p.goto(url); await p.fill("#nom", nom); return p; };
+  const h = await ouvrir("Salim", B); await shot(h, "1-accueil"); await h.click("#new"); await h.waitForSelector(".codeg"); const code = (await h.textContent(".codeg")).trim(), R = () => D.rooms["C-" + code], G = () => JSON.parse(R().g), P = [h];
+  for (const [n, vp] of [["Lina", { width: 320, height: 568 }], ["Marie-Christine"], ["Karim"]]) { const p = await ouvrir(n, B + "/?c=" + code, vp); await p.click("#join"); await p.waitForSelector(".codeg"); P.push(p); }
+  await h.waitForFunction(() => document.querySelectorAll(".liste li").length === 4); await h.click('[data-r="tours"][data-v="1"]'); await h.click('[data-r="duree"][data-v="60"]'); await h.waitForSelector('[data-v="60"][aria-pressed=true]'); await h.evaluate(() => scrollTo(0, 9999)); await shot(h, "2-reglages");
+  const tv = await init(await br.newContext({ viewport: { width: 1280, height: 720 }, userAgent: "Mozilla/5.0 (Web0S; Linux/SmartTV) Chrome/108.0 Safari/537.36" }), "tele");
+  await h.click("#go"); const ids = {}; for (const p of P) ids[await p.evaluate(() => uid)] = p; const U = Object.keys(ids);
+  const phase = async (ph, n, l = P) => { for (const p of l) await p.waitForFunction(([ph, n]) => S.g && S.g.phase === ph && (n == null || S.g.n === n), [ph, n], { timeout: 25000 }); };
+  const debord = async l => { for (const p of l) assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && (!document.body.classList.contains("jeu") || document.querySelector("main").scrollHeight <= innerHeight + 1 && [...document.querySelectorAll("main button, main input")].every(b => b.getBoundingClientRect().right <= innerWidth))), "déborde"); };
+  const pareil = async l => { const a = []; for (const p of l) a.push(await p.evaluate(() => { const d = document.querySelector("canvas").getContext("2d").getImageData(0, 0, 1000, 1000).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 250 || d[i + 1] < 250 || d[i + 2] < 250) n++; return n; })); for (const x of a) assert(Math.abs(x - a[0]) < 2500 && a[0] > 0, "dessins différents " + JSON.stringify(a)); return a[0]; };
+  const dessiner = async (p, l) => { const b = await p.locator("canvas").boundingBox(), X = v => b.x + v * b.width, Y = v => b.y + v * b.height; for (const [c, t, ...pts] of l) { await p.click(`[data-c="${c}"]`); await p.click(`[data-t="${t}"]`); await p.mouse.move(X(pts[0][0]), Y(pts[0][1])); await p.mouse.down(); for (const q of pts.slice(1)) await p.mouse.move(X(q[0]), Y(q[1]), { steps: 6 }); await p.mouse.up(); } };
+  const rond = (x, y, r) => Array.from({ length: 19 }, (_, i) => [x + r * Math.cos(i * Math.PI / 9), y + r * Math.sin(i * Math.PI / 9)]), pause = ms => new Promise(k => setTimeout(k, ms));
+  for (let n = 0; n < 4; n++) {
+    await phase("choix", n); const g = G(), d = ids[g.dess], dev = U.filter(u => u !== g.dess).map(u => ids[u]); await shot(d, "3-choix"); await shot(dev[0], "3-attente"); assert(!(await dev[0].locator(".motc").count()));
+    if (n === 2) { await tv.goto(B); await tv.fill("#tcode", code); await tv.click("#tjoin"); await tv.waitForFunction(() => S.g); for (const p of dev) await p.waitForFunction(() => S.room.tele); }
+    await d.click(`[data-i="${n % 3}"]`); await phase("dessin", n); const mot = G().mot; for (const p of dev) assert(!(await p.evaluate(() => document.body.innerText)).toLowerCase().split(/\s+/).join(" ").includes(" " + mot.toLowerCase() + " "), "le mot se voit");
+    await dessiner(d, [[4, 2, ...rond(.5, .35, .2)], [6, 1, [.1, .8], [.5, .72], [.9, .8]], [2, 3, [.45, .6], [.55, .62]], [8, 0, [.2, .2], [.3, .5]], [0, 1, [.42, .3], [.42, .3]]]);
+    if (n === 2) { await tv.waitForSelector("canvas"); } const vus = n >= 2 ? [tv] : dev; await pause(900); const a = await pareil([d, ...vus]);
+    await d.click("#ann"); await d.click("#ann"); await pause(500); assert(await pareil([d, ...vus]) < a, "annuler");
+    if (n === 1) { await d.click("#eff"); await d.click("#eff"); await pause(500); assert.equal(await dev[0].evaluate(() => toile.vus.length), 0); await dessiner(d, [[2, 2, ...rond(.5, .5, .3)]]); await pause(300); await d.reload(); await d.waitForSelector("canvas"); await dessiner(d, [[8, 2, [.2, .2], [.8, .8]]]); await pause(700); await pareil([d, ...dev]); console.log("effacer et rechargement du dessinateur OK"); }
+    const dit = async (p, m) => { await p.fill("#rep", m); await p.click("#dev .btn"); }; await dit(dev[0], "tracteur à voile"); await dit(dev[1], "parapluie cassé"); await d.waitForFunction(() => /parapluie|tracteur/.test(document.querySelector(".essais").innerText)); await debord(P);
+    await shot(d, "4-dessin"); await shot(dev[0], n >= 2 ? "4-manette" : "4-devine"); if (n === 0) await shot(P[1], "4-petit"); if (n === 1) { await shot(P[1], "4-petit-dessin"); const v = dev[1].viewportSize(); await dev[1].setViewportSize({ width: 375, height: 350 }); await dev[1].waitForTimeout(200); await shot(dev[1], "4-clavier"); await dev[1].setViewportSize(v); }
+    await dit(dev[0], mot.toUpperCase()); await dev[0].waitForSelector(".bravo:not([hidden])"); if (n >= 2) await shot(tv, "5-tele-dessin");
+    if (n === 3) { /* l'hôte ferme son téléphone : un autre fait avancer la partie */ const l = dev.filter(p => p !== dev[0]).sort((a, b) => (a === h ? -1 : b === h ? 1 : 0)); for (const p of l.slice(0, -1)) await dit(p, mot); await pause(200); const hu = Object.keys(ids).find(u => ids[u] === h); await h.goto("about:blank"); if (l.at(-1) !== h) await dit(l.at(-1), mot); await phase("mot", n, P.filter(p => p !== h)); assert.equal(R().meta.host, hu); await h.goto(B); await h.waitForFunction(() => S.g); console.log("relais de l'hôte OK"); }
+    else { for (const p of dev.slice(1)) await dit(p, mot); await phase("mot", n); assert.equal(Object.keys(G().gains).length, 4); }
+    await shot(P[2], "6-mot"); if (n >= 2) await shot(tv, "6-tele-mot"); await debord(P);
+  }
+  await phase("fin", null, P); await shot(h, "7-fin"); await shot(tv, "7-tele-fin"); await h.click("#re"); await phase("choix", 0); await P[1].click("#menu"); await P[1].click("[data-a=q]"); await P[1].waitForSelector("#new"); await phase("choix", null, [h]); console.log("rejouer et départ OK");
+  console.log("erreurs :", errs); assert(!errs.length); await br.close(); process.exit(0);
+})().catch(e => { console.error(e); process.exit(1); });
